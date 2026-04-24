@@ -75,8 +75,19 @@ export function useFinance() {
 
     if (transaction.type === 'expense' && transaction.isInstallment && transaction.totalInstallments) {
       const amountPerInstallment = transaction.amount / transaction.totalInstallments;
+      const purchaseDate = parseISO(transaction.date);
+      let startDate = purchaseDate;
+
+      // Check for credit card closing day to shift first installment
+      if (transaction.paymentMethodId) {
+        const method = data.paymentMethods.find(pm => pm.id === transaction.paymentMethodId);
+        if (method?.type === 'credit' && method.closingDay && purchaseDate.getDate() > method.closingDay) {
+          startDate = addMonths(purchaseDate, 1);
+        }
+      }
+
       for (let i = 0; i < transaction.totalInstallments; i++) {
-        const installmentDate = addMonths(parseISO(transaction.date), i);
+        const installmentDate = addMonths(startDate, i);
         newInstallments.push({
           id: crypto.randomUUID(),
           transactionId: id,

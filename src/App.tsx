@@ -81,23 +81,35 @@ export default function App() {
 
   // Filtered data for the current month view
   const currentMonthTransactions = useMemo(() => {
+    const monthYear = currentMonth.getMonth() + '-' + currentMonth.getFullYear();
+
     return data.transactions.filter(t => {
       if (t.isDeleted) return false;
-      // If it's an installment, we don't show the "parent" transaction in the monthly list
-      // unless it's not an installment.
       if (t.isInstallment && t.type === 'expense') return false; 
-      const date = parseISO(t.date);
-      return isWithinInterval(date, monthRange);
+      
+      const purchaseDate = parseISO(t.date);
+      let billingDate = purchaseDate;
+
+      // Handle credit card closing day
+      if (t.paymentMethodId) {
+        const method = data.paymentMethods.find(pm => pm.id === t.paymentMethodId);
+        if (method?.type === 'credit' && method.closingDay && purchaseDate.getDate() > method.closingDay) {
+          billingDate = addMonths(purchaseDate, 1);
+        }
+      }
+
+      return billingDate.getMonth() + '-' + billingDate.getFullYear() === monthYear;
     });
-  }, [data.transactions, currentMonth, monthRange]);
+  }, [data.transactions, data.paymentMethods, currentMonth]);
 
   const currentMonthInstallments = useMemo(() => {
+    const monthYear = currentMonth.getMonth() + '-' + currentMonth.getFullYear();
     return data.installments.filter(i => {
       if (i.status === 'deleted') return false;
       const date = parseISO(i.date);
-      return isWithinInterval(date, monthRange);
+      return date.getMonth() + '-' + date.getFullYear() === monthYear;
     });
-  }, [data.installments, currentMonth, monthRange]);
+  }, [data.installments, currentMonth]);
 
   // Cumulative balance calculation (everything before this month)
   const previousBalance = useMemo(() => {
